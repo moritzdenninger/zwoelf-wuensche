@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="de"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1c26">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="12 Wünsche">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Zwölf Wünsche</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* Layout: eine schmale Spalte wie ein Nachtkalender – Heute-Karte, Jahresblatt (3×4 Monate), Wunschliste */
+:root{
+  --night:#0f1c26;      /* Winternacht, blaugrün */
+  --night-2:#16293a;    /* Flächen */
+  --frost:#dfe9ec;      /* Schrift */
+  --frost-dim:#8fa5ae;  /* Nebenschrift */
+  --candle:#f2b65b;     /* Kerzenlicht, Akzent */
+  --ember:#d0703f;      /* Glut, sparsam */
+  --paper:#f5ecdc;      /* Wunschzettel */
+  --ink:#2b2420;        /* Tinte auf Zettel */
+  --line:rgba(223,233,236,.14);
+  --f-display:'Marcellus','Cormorant Garamond',Georgia,serif;
+  --f-body:'Figtree',-apple-system,'Segoe UI',system-ui,sans-serif;
+  --f-hand:'Caveat','Bradley Hand','Segoe Print',cursive;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+html,body{min-height:100%}
+body{
+  background:var(--night);
+  background-image:
+    radial-gradient(1200px 600px at 50% -200px, rgba(242,182,91,.10), transparent 60%),
+    radial-gradient(900px 500px at 110% 40%, rgba(70,120,150,.16), transparent 60%);
+  background-attachment:fixed;
+  color:var(--frost);font:400 16px/1.5 var(--f-body);
+  -webkit-font-smoothing:antialiased;
+}
+canvas#sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:560px;margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 48px);display:flex;flex-direction:column;gap:34px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,.tile:focus-visible{outline:2px solid var(--candle);outline-offset:3px}
+
+/* Kopf */
+header{display:flex;flex-direction:column;gap:6px;text-align:left}
+.eyebrow{font:600 12px/1 var(--f-body);letter-spacing:.18em;text-transform:uppercase;color:var(--candle)}
+h1{margin:0;font:400 44px/1.02 var(--f-display);letter-spacing:.01em;text-wrap:balance}
+.sub{margin:0;color:var(--frost-dim);max-width:34ch}
+
+/* Heute */
+.today{position:relative;padding:24px 22px 22px;border-radius:22px;
+  background:linear-gradient(160deg,rgba(242,182,91,.13),rgba(22,41,58,.9) 55%);
+  border:1px solid rgba(242,182,91,.28);overflow:hidden}
+.today .kicker{font:600 12px/1 var(--f-body);letter-spacing:.16em;text-transform:uppercase;color:var(--candle)}
+.today h2{margin:10px 0 6px;font:400 30px/1.12 var(--f-display);text-wrap:balance}
+.today p{margin:0;color:var(--frost-dim)}
+.today .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btn{border:0;border-radius:999px;padding:14px 22px;font-weight:600;letter-spacing:.01em}
+.btn-main{background:var(--candle);color:#2a1a06;box-shadow:0 8px 28px rgba(242,182,91,.35)}
+.btn-main:active{transform:translateY(1px)}
+.btn-ghost{background:transparent;border:1px solid var(--line);color:var(--frost)}
+.btn[disabled]{opacity:.5;cursor:default}
+.flame{position:absolute;right:20px;top:18px;width:14px;height:22px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;
+  background:radial-gradient(circle at 50% 70%,#fff6d8,var(--candle) 45%,var(--ember) 80%);
+  box-shadow:0 0 24px 8px rgba(242,182,91,.35);animation:flicker 2.6s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes flicker{0%,100%{transform:scale(1) rotate(-2deg)}30%{transform:scale(1.06,.94) rotate(2deg)}60%{transform:scale(.96,1.05) rotate(-1deg)}}
+.slipline{margin-top:16px;background:var(--paper);color:var(--ink);border-radius:6px;padding:14px 16px;
+  font:500 26px/1.2 var(--f-hand);transform:rotate(-1.2deg);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.count{font-variant-numeric:tabular-nums}
+
+/* Abschnittsköpfe */
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
+.sec-head h3{margin:0;font:400 24px/1.1 var(--f-display)}
+.sec-head span{color:var(--frost-dim);font-size:13px}
+
+/* Jahresblatt */
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tile{min-width:0;text-align:left;border-radius:14px;padding:12px 11px 12px;background:var(--night-2);
+  border:1px solid var(--line);display:flex;flex-direction:column;gap:6px;min-height:118px}
+.tile .m{font:400 17px/1.1 var(--f-display)}
+.tile .n{font-size:11px;letter-spacing:.06em;color:var(--frost-dim);font-variant-numeric:tabular-nums}
+.tile .w{font:500 19px/1.08 var(--f-hand);color:var(--paper);overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.tile.pending{background:transparent;border-style:dashed;cursor:default}
+.tile.pending .w{color:var(--frost-dim);font:400 12px/1.3 var(--f-body)}
+.tile.next{border-color:rgba(242,182,91,.6);border-style:solid}
+.tile.next .w{color:var(--candle)}
+.tile.now{background:linear-gradient(170deg,rgba(242,182,91,.22),var(--night-2));border-color:var(--candle)}
+.tile.now .m::after{content:" · jetzt";font:600 10px/1 var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--candle);vertical-align:middle}
+
+/* Wunschliste */
+.list{display:flex;flex-direction:column;gap:10px}
+.row{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start}
+.num{font:400 18px/40px var(--f-display);color:var(--candle);text-align:right;font-variant-numeric:tabular-nums}
+.field{position:relative;min-width:0}
+textarea{width:100%;resize:none;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);
+  color:var(--frost);font:500 22px/1.2 var(--f-hand);padding:9px 12px;min-height:44px;display:block}
+textarea::placeholder{color:rgba(223,233,236,.32);font-family:var(--f-body);font-size:14px}
+textarea[readonly]{background:transparent;border-style:dashed;color:var(--frost-dim)}
+.tag{display:inline-block;margin-top:4px;font:600 11px/1 var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--candle)}
+.hint{margin:12px 0 0;color:var(--frost-dim);font-size:14px}
+
+footer{display:flex;flex-direction:column;gap:12px;color:var(--frost-dim);font-size:13px}
+.sync::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--frost-dim);margin-right:8px;vertical-align:1px}
+.sync.ok::before{background:#7fc8a0}
+.sync.warn::before{background:var(--ember)}
+.linkbtn{background:none;border:0;padding:0;color:var(--frost-dim);text-decoration:underline;text-underline-offset:3px;align-self:flex-start}
+.confirm{border:1px solid rgba(208,112,63,.5);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;color:var(--frost)}
+.confirm .actions{display:flex;gap:10px;flex-wrap:wrap}
+.backup{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.backup summary{cursor:pointer;color:var(--frost);font-weight:600}
+.backup p{margin:8px 0 0}
+.backup .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.backup textarea{margin-top:10px;font:400 12px/1.4 ui-monospace,Menlo,monospace}
+.bk-msg{display:block;margin-top:8px;color:var(--candle)}
+.btn-danger{background:var(--ember);color:#1d0d05}
+
+/* Ritual / Ziehen */
+.overlay{position:fixed;inset:0;z-index:20;background:rgba(6,12,17,.92);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;
+  padding:calc(env(safe-area-inset-top,0px) + 20px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 20px) max(16px,env(safe-area-inset-left,0px))}
+.stage{position:relative;width:min(340px,100%);height:340px}
+.slip{position:absolute;left:50%;top:50%;width:92px;height:62px;margin:-31px 0 0 -46px;border-radius:5px;background:var(--paper);
+  box-shadow:0 6px 18px rgba(0,0,0,.45);transition:transform .9s cubic-bezier(.2,.8,.2,1),opacity .5s}
+.slip::after{content:"";position:absolute;inset:0;border-radius:5px;background:linear-gradient(180deg,transparent 48%,rgba(0,0,0,.12) 50%,transparent 52%)}
+.stage.shuffle .slip{animation:swirl 1.7s ease-in-out}
+@keyframes swirl{0%{}45%{transform:translate(0,0) rotate(calc(var(--r) * 3)) scale(.9)}100%{}}
+.slip.gone{opacity:0}
+.slip.chosen{transform:translate(0,0) scale(1.3) rotate(0)!important;box-shadow:0 0 0 2px var(--candle),0 0 50px rgba(242,182,91,.6)}
+.reveal{width:min(420px,100%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+.reveal .kicker{font:600 12px/1 var(--f-body);letter-spacing:.18em;text-transform:uppercase;color:var(--candle)}
+.reveal h2{margin:0;font:400 46px/1 var(--f-display)}
+.paper{background:var(--paper);color:var(--ink);border-radius:8px;padding:26px 22px;width:100%;transform:rotate(-1deg);
+  box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 60px rgba(242,182,91,.18);animation:unfold .7s cubic-bezier(.2,.8,.2,1)}
+.paper p{margin:0;font:600 34px/1.15 var(--f-hand);overflow-wrap:anywhere}
+@keyframes unfold{from{transform:rotate(-1deg) scaleY(.1);opacity:0}to{transform:rotate(-1deg) scaleY(1);opacity:1}}
+.reveal .note{margin:0;color:var(--frost-dim);font-size:14px;max-width:32ch}
+.close-x{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:max(16px,env(safe-area-inset-right,0px));
+  background:rgba(255,255,255,.08);border:0;border-radius:999px;width:40px;height:40px;font-size:20px;line-height:40px}
+
+@media (prefers-reduced-motion:reduce){
+  .flame,.stage.shuffle .slip,.paper{animation:none}
+  .slip{transition:none}
+}
+@media (max-width:370px){h1{font-size:38px}.grid{gap:8px}.tile{padding:10px 9px}.tile .w{font-size:17px}}
+</style>
+</head><body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main class="wrap">
+  <header>
+    <span class="eyebrow" id="season-label">Rauhnächte</span>
+    <h1>Zwölf Wünsche</h1>
+    <p class="sub">Ab dem 25. Dezember ziehst du jede Nacht einen Wunsch. Die erste Nacht steht für Januar, die zwölfte für Dezember.</p>
+  </header>
+
+  <section class="today" id="today" aria-live="polite"><span class="flame" aria-hidden="true"></span><div id="today-body"></div></section>
+
+  <section aria-labelledby="h-year">
+    <div class="sec-head"><h3 id="h-year">Dein Jahr</h3><span id="year-count" class="count"></span></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section aria-labelledby="h-list">
+    <div class="sec-head"><h3 id="h-list">Deine Wünsche</h3><span id="list-count" class="count"></span></div>
+    <div class="list" id="list"></div>
+    <p class="hint" id="list-hint">Gezogene Wünsche bleiben fest ihrem Monat zugeordnet. Alles andere kannst du bis zur Ziehung noch ändern.</p>
+  </section>
+
+  <footer>
+    <span class="sync" id="sync">Wird geladen …</span>
+    <details class="backup" id="backup">
+      <summary>Sicherung</summary>
+      <p>Deine Wünsche liegen nur auf diesem iPhone. Kopier dir ab und zu die Sicherung, zum Beispiel in eine Notiz. Damit kannst du alles auf einem neuen Gerät wiederherstellen.</p>
+      <div class="actions"><button class="btn btn-ghost" id="bk-copy" type="button">Sicherung kopieren</button></div>
+      <textarea id="bk-text" rows="3" placeholder="Sicherung hier einfügen …" aria-label="Sicherung einfügen"></textarea>
+      <div class="actions"><button class="btn btn-ghost" id="bk-load" type="button">Sicherung laden</button></div>
+      <span id="bk-msg" class="bk-msg" aria-live="polite"></span>
+    </details>
+    <button class="linkbtn" id="reset-open" type="button">Neu beginnen</button>
+    <div class="confirm" id="reset-box" hidden>
+      <span>Alle zwölf Wünsche und alle Ziehungen löschen? Das lässt sich nicht rückgängig machen.</span>
+      <div class="actions">
+        <button class="btn btn-danger" id="reset-yes" type="button">Ja, alles löschen</button>
+        <button class="btn btn-ghost" id="reset-no" type="button">Abbrechen</button>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<div class="overlay" id="ritual" hidden role="dialog" aria-modal="true" aria-label="Wunsch ziehen">
+  <div class="stage" id="stage"></div>
+  <div class="reveal" id="reveal" hidden>
+    <span class="kicker" id="r-kicker"></span>
+    <h2 id="r-month"></h2>
+    <div class="paper"><p id="r-wish"></p></div>
+    <p class="note" id="r-note"></p>
+    <button class="btn btn-main" id="r-close" type="button">Schließen</button>
+  </div>
+</div>
+
+<div class="overlay" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="s-month">
+  <button class="close-x" id="s-x" type="button" aria-label="Schließen">×</button>
+  <div class="reveal">
+    <span class="kicker" id="s-kicker"></span>
+    <h2 id="s-month"></h2>
+    <div class="paper"><p id="s-wish"></p></div>
+    <p class="note" id="s-note"></p>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+const MONTHS=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const KEY='zwoelf-wuensche-v1';
+const $=id=>document.getElementById(id);
+
+/* ---------- Zustand ---------- */
+function seasonFor(d){return d.getMonth()===0 ? d.getFullYear()-1 : d.getFullYear();}
+function fresh(){return {v:1,season:seasonFor(new Date()),wishes:Array(12).fill(''),draws:[],updatedAt:0};}
+function clean(o){
+  if(!o||typeof o!=='object')return null;
+  const s=fresh();
+  if(Number.isInteger(o.season))s.season=o.season;
+  if(Array.isArray(o.wishes))for(let i=0;i<12;i++)s.wishes[i]=typeof o.wishes[i]==='string'?o.wishes[i].slice(0,240):'';
+  const seen=new Set();
+  if(Array.isArray(o.draws))for(const d of o.draws){
+    if(d&&Number.isInteger(d.wish)&&d.wish>=0&&d.wish<12&&!seen.has(d.wish)&&s.draws.length<12){seen.add(d.wish);s.draws.push({wish:d.wish,at:String(d.at||'')});}
+  }
+  s.updatedAt=Number(o.updatedAt)||0;
+  return s;
+}
+function loadLocal(){try{return clean(JSON.parse(localStorage.getItem(KEY)));}catch(e){return null;}}
+let state=loadLocal()||fresh();
+
+/* ---------- Datum ---------- */
+function today(){const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate());}
+function night(i){return new Date(state.season,11,25+i);}
+function fmt(d){return d.getDate()+'.'+(d.getMonth()+1)+'.';}
+function nightsOpen(){const t=today();let n=0;for(let i=0;i<12;i++)if(night(i)<=t)n++;return n;}
+function filledCount(){return state.wishes.filter(w=>w.trim()).length;}
+function drawnMonthOf(wishIdx){return state.draws.findIndex(d=>d.wish===wishIdx);}
+function currentMonthIdx(){const d=new Date();return d.getFullYear()===state.season+1?d.getMonth():-1;}
+function daysUntil(d){return Math.round((d-today())/86400000);}
+
+/* ---------- Speichern ---------- */
+function persist(){
+  state.updatedAt=Date.now();
+  let ok=true;try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){ok=false;}
+  setSync(ok?'ok':'warn',ok?null:'Speichern nicht möglich. Bitte Sicherung kopieren.');
+}
+function setSync(kind,msg){
+  const el=$('sync');el.className='sync '+(kind==='ok'?'ok':kind==='warn'?'warn':'');
+  el.textContent=msg||'Auf diesem iPhone gespeichert.';
+}
+
+/* ---------- Darstellung ---------- */
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+
+function renderToday(){
+  const box=$('today-body');box.replaceChildren();
+  const filled=filledCount(),open=nightsOpen(),done=state.draws.length,next=done;
+  const add=(k,h,p)=>{box.append(el('span','kicker',k),el('h2',null,h));if(p)box.append(el('p',null,p));};
+  const actions=el('div','actions');
+
+  if(filled<12){
+    add('Vorbereitung',filled===0?'Schreib deine zwölf Wünsche auf':'Noch '+(12-filled)+(12-filled===1?' Wunsch':' Wünsche')+' bis zur ersten Nacht',
+      'Am 25. Dezember beginnt die erste Ziehung. Bis dahin kannst du alles ändern.');
+    const b=el('button','btn btn-main','Wünsche aufschreiben');b.type='button';
+    b.onclick=()=>{const f=state.wishes.findIndex(w=>!w.trim());const t=$('wish-'+(f<0?0:f));if(t){t.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>t.focus({preventScroll:true}),350);}};
+    actions.append(b);
+  }else if(done>=12){
+    const cm=currentMonthIdx();
+    if(cm>=0){
+      add('Dein Wunsch für '+MONTHS[cm],MONTHS[cm]+' '+(state.season+1),null);
+      box.append(el('div','slipline',state.wishes[state.draws[cm].wish]));
+    }else{
+      add('Alle Nächte gezogen','Dein Jahr '+(state.season+1)+' steht','Tippe auf einen Monat, um seinen Wunsch zu sehen.');
+    }
+  }else if(open===0){
+    const d=daysUntil(night(0));
+    add('Erste Nacht · 25. Dezember',d===1?'Morgen ziehst du deinen ersten Wunsch':'Noch '+d+' Tage bis zur ersten Nacht',
+      'Alle zwölf Wünsche liegen bereit. Probeziehen zählt nicht und wird nicht gespeichert.');
+    const b=el('button','btn btn-ghost','Probeziehen');b.type='button';b.onclick=()=>ritual(true);actions.append(b);
+  }else if(open>done){
+    const behind=open-done;
+    add('Nacht '+(next+1)+' von 12 · '+fmt(night(next)),'Heute ziehst du den Wunsch für '+MONTHS[next],
+      behind>1?'Du hast '+behind+' Nächte nachzuholen. Zieh sie nacheinander, Monat für Monat.':'Der Zufall entscheidet, welcher deiner offenen Wünsche zu '+MONTHS[next]+' gehört.');
+    const b=el('button','btn btn-main','Wunsch für '+MONTHS[next]+' ziehen');b.type='button';b.id='draw-btn';b.onclick=()=>ritual(false);actions.append(b);
+  }else{
+    const last=state.draws[done-1];
+    add('Gezogen für '+MONTHS[done-1],MONTHS[done-1]+' steht fest',null);
+    box.append(el('div','slipline',state.wishes[last.wish]));
+    box.append(el('p',null,'Nächste Nacht: '+fmt(night(next))+' für '+MONTHS[next]+'.'));
+    box.lastChild.style.marginTop='14px';
+  }
+  if(actions.childElementCount)box.append(actions);
+}
+
+function renderGrid(){
+  const g=$('grid');g.replaceChildren();
+  const done=state.draws.length,cm=currentMonthIdx();
+  for(let i=0;i<12;i++){
+    const drawn=i<done;
+    const t=el(drawn?'button':'div','tile'+(drawn?'':' pending')+(i===done&&filledCount()===12?' next':'')+(drawn&&i===cm?' now':''));
+    if(drawn){t.type='button';t.onclick=()=>openSheet(i);t.setAttribute('aria-label',MONTHS[i]+': Wunsch ansehen');}
+    t.append(el('span','m',MONTHS[i]),el('span','n','Nacht '+fmt(night(i))));
+    t.append(el('span','w',drawn?state.wishes[state.draws[i].wish]:(i===done?'als Nächstes':'noch verdeckt')));
+    g.append(t);
+  }
+  $('year-count').textContent=done+' von 12 gezogen';
+}
+
+let listBuilt=false;
+function renderList(){
+  const L=$('list');
+  if(!listBuilt){
+    for(let i=0;i<12;i++){
+      const row=el('div','row');
+      const n=el('label','num',String(i+1));n.htmlFor='wish-'+i;
+      const f=el('div','field');
+      const ta=document.createElement('textarea');ta.id='wish-'+i;ta.rows=1;ta.maxLength=240;
+      ta.placeholder='Wunsch '+(i+1)+' …';ta.setAttribute('aria-label','Wunsch '+(i+1));
+      ta.addEventListener('input',()=>{autosize(ta);state.wishes[i]=ta.value;scheduleSave();renderToday();renderCounts();});
+      ta.addEventListener('blur',()=>{if(saveTimer){clearTimeout(saveTimer);saveTimer=null;persist();renderAll();}});
+      const tag=el('span','tag');tag.id='tag-'+i;tag.hidden=true;
+      f.append(ta,tag);row.append(n,f);L.append(row);
+    }
+    listBuilt=true;
+  }
+  for(let i=0;i<12;i++){
+    const ta=$('wish-'+i),tag=$('tag-'+i),m=drawnMonthOf(i);
+    if(document.activeElement!==ta&&ta.value!==state.wishes[i])ta.value=state.wishes[i];
+    ta.readOnly=m>=0;
+    tag.hidden=m<0;if(m>=0)tag.textContent='gezogen für '+MONTHS[m];
+    autosize(ta);
+  }
+  renderCounts();
+}
+function renderCounts(){$('list-count').textContent=filledCount()+' von 12';}
+function autosize(ta){ta.style.height='auto';ta.style.height=ta.scrollHeight+2+'px';}
+function renderAll(){
+  $('season-label').textContent='Rauhnächte '+state.season+'/'+String(state.season+1).slice(2);
+  renderToday();renderGrid();renderList();
+}
+let saveTimer=null;
+function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;persist();renderGrid();},700);}
+
+/* ---------- Zufall ---------- */
+function rand(n){const a=new Uint32Array(1);const lim=Math.floor(4294967296/n)*n;let x;do{crypto.getRandomValues(a);x=a[0];}while(x>=lim);return x%n;}
+
+/* ---------- Ritual ---------- */
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let busy=false;
+function ritual(isProbe){
+  if(busy)return;
+  const remaining=[];for(let i=0;i<12;i++)if(isProbe||drawnMonthOf(i)<0)remaining.push(i);
+  if(!remaining.length)return;
+  const month=state.draws.length;
+  if(!isProbe&&(filledCount()<12||nightsOpen()<=month))return;
+  busy=true;
+  const pickPos=rand(remaining.length),wishIdx=remaining[pickPos];
+  if(!isProbe){state.draws.push({wish:wishIdx,at:new Date().toISOString()});persist();}
+
+  const ov=$('ritual'),stage=$('stage'),rev=$('reveal');
+  stage.replaceChildren();stage.hidden=false;rev.hidden=true;ov.hidden=false;
+  const slips=remaining.map((_,k)=>{
+    const s=el('div','slip');const a=(k/remaining.length)*Math.PI*2,r=110;
+    const rot=(Math.random()*40-20).toFixed(1)+'deg';s.style.setProperty('--r',rot);
+    s.style.transform='translate('+(Math.cos(a)*r).toFixed(1)+'px,'+(Math.sin(a)*r).toFixed(1)+'px) rotate('+rot+')';
+    stage.append(s);return s;
+  });
+  const T=reduced?[0,0,0]:[60,1800,850];
+  setTimeout(()=>stage.classList.add('shuffle'),T[0]);
+  setTimeout(()=>{stage.classList.remove('shuffle');slips.forEach((s,k)=>{if(k===pickPos)s.classList.add('chosen');else s.classList.add('gone');});},T[0]+T[1]);
+  setTimeout(()=>{
+    stage.hidden=true;
+    $('r-kicker').textContent=isProbe?'Probe · zählt nicht':'Nacht '+(month+1)+' · '+fmt(night(month));
+    $('r-month').textContent=isProbe?'Probeziehung':MONTHS[month];
+    $('r-wish').textContent=state.wishes[wishIdx];
+    $('r-note').textContent=isProbe?'Am 25. Dezember ziehst du richtig. Dann gilt der Wunsch für Januar.':'Dieser Wunsch begleitet dich durch den '+MONTHS[month]+' '+(state.season+1)+'.';
+    rev.hidden=false;$('r-close').focus();busy=false;renderAll();
+  },T[0]+T[1]+T[2]);
+}
+$('r-close').onclick=()=>{$('ritual').hidden=true;const b=$('draw-btn');if(b)b.focus();};
+
+/* ---------- Monatsblatt ---------- */
+function openSheet(i){
+  const d=state.draws[i];if(!d)return;
+  $('s-kicker').textContent='Nacht '+(i+1)+' · gezogen am '+fmt(night(i));
+  $('s-month').textContent=MONTHS[i]+' '+(state.season+1);
+  $('s-wish').textContent=state.wishes[d.wish];
+  $('s-note').textContent='Wunsch Nr. '+(d.wish+1)+' aus deiner Liste';
+  $('sheet').hidden=false;$('s-x').focus();
+}
+function closeSheet(){$('sheet').hidden=true;}
+$('s-x').onclick=closeSheet;
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('sheet').hidden)closeSheet();else if(!$('ritual').hidden&&!busy)$('ritual').hidden=true;}});
+
+/* ---------- Zurücksetzen ---------- */
+$('reset-open').onclick=()=>{$('reset-box').hidden=false;$('reset-open').hidden=true;};
+$('reset-no').onclick=()=>{$('reset-box').hidden=true;$('reset-open').hidden=false;};
+$('reset-yes').onclick=()=>{
+  state=fresh();for(let i=0;i<12;i++){const t=$('wish-'+i);if(t)t.value='';}
+  persist();$('reset-box').hidden=true;$('reset-open').hidden=false;renderAll();
+};
+
+/* ---------- Sternenhimmel ---------- */
+(function sky(){
+  const c=$('sky'),x=c.getContext('2d');let stars=[];
+  function size(){const dpr=Math.min(devicePixelRatio||1,2);c.width=innerWidth*dpr;c.height=innerHeight*dpr;x.setTransform(dpr,0,0,dpr,0,0);
+    stars=Array.from({length:Math.round(innerWidth*innerHeight/9000)},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.1+.2,p:Math.random()*6.28}));draw(0);}
+  function draw(t){x.clearRect(0,0,innerWidth,innerHeight);for(const s of stars){const a=reduced?.55:.35+.35*Math.sin(t/1400+s.p);x.globalAlpha=a;x.fillStyle='#dfe9ec';x.beginPath();x.arc(s.x,s.y,s.r,0,6.283);x.fill();}}
+  function loop(t){draw(t);requestAnimationFrame(loop);}
+  addEventListener('resize',size);size();if(!reduced)requestAnimationFrame(loop);
+})();
+
+renderAll();
+setSync('ok');
+
+/* ---------- Sicherung ---------- */
+$('bk-copy').onclick=()=>{
+  const code=btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+  const t=$('bk-text');
+  const done=m=>{$('bk-msg').textContent=m;};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(code).then(()=>done('Sicherung kopiert. Füg sie in eine Notiz ein.'),()=>{t.value=code;t.select();done('Text markiert. Tippe auf Kopieren.');});}
+  else{t.value=code;t.select();done('Text markiert. Tippe auf Kopieren.');}
+};
+$('bk-load').onclick=()=>{
+  let s=null;try{s=clean(JSON.parse(decodeURIComponent(escape(atob($('bk-text').value.trim())))));}catch(e){}
+  if(!s){$('bk-msg').textContent='Das ist keine gültige Sicherung.';return;}
+  state=s;persist();for(let i=0;i<12;i++){const t=$('wish-'+i);if(t)t.value=state.wishes[i];}
+  renderAll();$('bk-text').value='';$('bk-msg').textContent='Sicherung geladen.';
+};
+
+/* ---------- Offline + dauerhafter Speicher ---------- */
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+})();
+</script>
+</body></html>
